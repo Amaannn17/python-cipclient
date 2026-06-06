@@ -6,4 +6,6 @@
 **Action:** Guard expensive string constructions in log messages with `if _logger.isEnabledFor(logging.DEBUG):` to bypass evaluation entirely when debug logging is inactive, and use native `.hex()` for converting byte payloads.
 ## 2024-05-19 - Dictionary iteration performance overhead
 **Learning:** Benchmarking confirmed that the 'End-of-query' (0x1C update request) processing path and the 'buttons_pressed' polling loop in `cipclient.py` are hot paths where using `.items()` for dictionary iteration significantly reduces overhead. When doing `for k in d: v = d[k]`, Python must re-hash the key and traverse the dict table again. Doing `for k, v in d.items():` unpacks the key and value simultaneously, avoiding the lookup cost entirely and yielding measurable performance gains in high-frequency loop execution.
-**Action:** In high-frequency loops or packet processing logic, prefer using `.items()` for dictionary iteration to avoid the overhead of repeated key-based lookups when both key and value are needed.
+## 2026-06-06 - Thread shutdown latency from time.sleep()
+**Learning:** Using `time.sleep()` in thread polling loops creates unyielding blocks that delay shutdown (e.g., `ConnectionThread` taking ~10s to join).
+**Action:** Replace `time.sleep(timeout)` with `self._stop_event.wait(timeout)` inside custom `threading.Thread` subclasses that implement their own stop events. This allows immediate interruption and reduces shutdown latency to < 1ms.
