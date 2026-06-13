@@ -7,3 +7,6 @@
 ## 2024-05-19 - Dictionary iteration performance overhead
 **Learning:** Benchmarking confirmed that the 'End-of-query' (0x1C update request) processing path and the 'buttons_pressed' polling loop in `cipclient.py` are hot paths where using `.items()` for dictionary iteration significantly reduces overhead. When doing `for k in d: v = d[k]`, Python must re-hash the key and traverse the dict table again. Doing `for k, v in d.items():` unpacks the key and value simultaneously, avoiding the lookup cost entirely and yielding measurable performance gains in high-frequency loop execution.
 **Action:** In high-frequency loops or packet processing logic, prefer using `.items()` for dictionary iteration to avoid the overhead of repeated key-based lookups when both key and value are needed.
+## 2026-06-13 - Thread Shutdown Latency Optimization
+**Learning:** In worker thread loops managing connections or long-running tasks, using `time.sleep()` introduces significant shutdown latency (up to the sleep duration) because the thread cannot be interrupted until the sleep completes.
+**Action:** Always prefer `self._stop_event.wait(timeout)` over `time.sleep(timeout)` in worker thread loops to ensure the thread can wake up and terminate immediately when stopped, drastically reducing shutdown latency.
