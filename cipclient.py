@@ -71,10 +71,12 @@ class SendThread(threading.Thread):
                 if now - last_buttons_time >= 0.5:
                     if self.cip.buttons_pressed:
                         with self.cip.buttons_lock:
+                            # ⚡ Bolt: Cache deep nested dictionary lookup outside loop
+                            out_d = self.cip.join["out"]["d"]
                             # ⚡ Bolt: Iterate with .items() instead of re-evaluating keys
                             for join, tx in self.cip.buttons_pressed.items():
                                 try:
-                                    if self.cip.join["out"]["d"][join][0] == 1:
+                                    if out_d[join][0] == 1:
                                         self.cip.tx_queue.put(tx)
                                 except KeyError:
                                     pass
@@ -164,12 +166,15 @@ class EventThread(threading.Thread):
                 continue
 
             with self.cip.join_lock:
+                # ⚡ Bolt: Cache deep nested dictionary lookup
+                sig_dict = self.cip.join[direction][sigtype[0]]
                 try:
-                    self.cip.join[direction][sigtype[0]][join][0] = value
-                    for callback in self.cip.join[direction][sigtype[0]][join][1:]:
+                    target_join = sig_dict[join]
+                    target_join[0] = value
+                    for callback in target_join[1:]:
                         callback(sigtype[0], join, value)
                 except KeyError:
-                    self.cip.join[direction][sigtype[0]][join] = [
+                    sig_dict[join] = [
                         value,
                     ]
             if _logger.isEnabledFor(logging.DEBUG):
