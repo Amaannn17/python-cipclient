@@ -157,37 +157,47 @@ class EventThread(threading.Thread):
         """Start the join event processing thread."""
         _logger.debug("started")
 
+        cip = self.cip
+        join_dict = cip.join
+        cip_packet = cip._cip_packet
+        join_lock = cip.join_lock
+        event_queue = cip.event_queue
+
         while not self._stop_event.is_set():
             try:
-                direction, sigtype, join, value = self.cip.event_queue.get(timeout=0.1)
+                direction, sigtype, join, value = event_queue.get(timeout=0.1)
             except queue.Empty:
                 continue
 
-            with self.cip.join_lock:
+            sigtype_0 = sigtype[0]
+            with join_lock:
+                # ⚡ Bolt: Cache nested dictionary lookup for performance
+                target_dict = join_dict[direction][sigtype_0]
                 try:
-                    self.cip.join[direction][sigtype[0]][join][0] = value
-                    for callback in self.cip.join[direction][sigtype[0]][join][1:]:
-                        callback(sigtype[0], join, value)
+                    target_list = target_dict[join]
+                    target_list[0] = value
+                    for callback in target_list[1:]:
+                        callback(sigtype_0, join, value)
                 except KeyError:
-                    self.cip.join[direction][sigtype[0]][join] = [
+                    target_dict[join] = [
                         value,
                     ]
             if _logger.isEnabledFor(logging.DEBUG):
                 _logger.debug(f"  : {sigtype} {direction} {join} = {value}")
 
             if direction == "out":
-                tx = bytearray(self.cip._cip_packet[sigtype])
+                tx = bytearray(cip_packet[sigtype])
                 cip_join = join - 1
                 if sigtype[0] == "d":
                     if value == 0:
                         cip_join |= 0x8000
                     tx.extend(cip_join.to_bytes(2, "little"))
                     if sigtype == "db":
-                        with self.cip.buttons_lock:
+                        with cip.buttons_lock:
                             if value == 1:
-                                self.cip.buttons_pressed[join] = tx
-                            elif join in self.cip.buttons_pressed:
-                                self.cip.buttons_pressed.pop(join, None)
+                                cip.buttons_pressed[join] = tx
+                            elif join in cip.buttons_pressed:
+                                cip.buttons_pressed.pop(join, None)
                 elif sigtype == "a":
                     tx.extend(cip_join.to_bytes(2, "big"))
                     tx.extend(value.to_bytes(2, "big"))
@@ -199,8 +209,8 @@ class EventThread(threading.Thread):
                     tx.extend(cip_join.to_bytes(2, "big"))
                     tx.extend(b"\x03")
                     tx.extend(val_bytes)
-                if self.cip.connected is True and self.cip.restart_connection is False:
-                    self.cip.tx_queue.put(tx)
+                if cip.connected is True and cip.restart_connection is False:
+                    cip.tx_queue.put(tx)
 
         _logger.debug("stopped")
 
