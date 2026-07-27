@@ -164,12 +164,14 @@ class EventThread(threading.Thread):
                 continue
 
             with self.cip.join_lock:
+                # ⚡ Bolt: Cache deep nested dictionary lookup outside try block
+                sig_joins = self.cip.join[direction][sigtype[0]]
                 try:
-                    self.cip.join[direction][sigtype[0]][join][0] = value
-                    for callback in self.cip.join[direction][sigtype[0]][join][1:]:
+                    sig_joins[join][0] = value
+                    for callback in sig_joins[join][1:]:
                         callback(sigtype[0], join, value)
                 except KeyError:
-                    self.cip.join[direction][sigtype[0]][join] = [
+                    sig_joins[join] = [
                         value,
                     ]
             if _logger.isEnabledFor(logging.DEBUG):
@@ -393,15 +395,17 @@ class CIPSocketClient:
             raise ValueError(f"subscribe(): '{sigtype}' is not a valid signal type")
 
         with self.join_lock:
-            if join not in self.join[direction][sigtype]:
+            # ⚡ Bolt: Cache deep nested dictionary lookup
+            sig_joins = self.join[direction][sigtype]
+            if join not in sig_joins:
                 if sigtype == "s":
                     value = ""
                 else:
                     value = 0
-                self.join[direction][sigtype][join] = [
+                sig_joins[join] = [
                     value,
                 ]
-            self.join[direction][sigtype][join].append(callback)
+            sig_joins[join].append(callback)
 
     def _processPayload(self, ciptype, payload):
         """Process CIP packets."""
