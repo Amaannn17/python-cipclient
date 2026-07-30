@@ -71,10 +71,12 @@ class SendThread(threading.Thread):
                 if now - last_buttons_time >= 0.5:
                     if self.cip.buttons_pressed:
                         with self.cip.buttons_lock:
+                            # ⚡ Bolt: Cache out digital joins dict outside the loop to avoid deep lookup overhead
+                            out_d_joins = self.cip.join["out"]["d"]
                             # ⚡ Bolt: Iterate with .items() instead of re-evaluating keys
                             for join, tx in self.cip.buttons_pressed.items():
                                 try:
-                                    if self.cip.join["out"]["d"][join][0] == 1:
+                                    if out_d_joins[join][0] == 1:
                                         self.cip.tx_queue.put(tx)
                                 except KeyError:
                                     pass
@@ -165,8 +167,10 @@ class EventThread(threading.Thread):
 
             with self.cip.join_lock:
                 try:
-                    self.cip.join[direction][sigtype[0]][join][0] = value
-                    for callback in self.cip.join[direction][sigtype[0]][join][1:]:
+                    # ⚡ Bolt: Local reference to avoid multiple deep dictionary lookups
+                    join_data = self.cip.join[direction][sigtype[0]][join]
+                    join_data[0] = value
+                    for callback in join_data[1:]:
                         callback(sigtype[0], join, value)
                 except KeyError:
                     self.cip.join[direction][sigtype[0]][join] = [
