@@ -27,6 +27,9 @@ class SendThread(threading.Thread):
         last_heartbeat_time = time.monotonic()
         last_buttons_time = time.monotonic()
 
+        # ⚡ Bolt: Cache deep nested dictionary lookup outside high-frequency loop
+        out_d_joins = self.cip.join["out"]["d"]
+
         while not self._stop_event.is_set():
             now = time.monotonic()
 
@@ -74,7 +77,7 @@ class SendThread(threading.Thread):
                             # ⚡ Bolt: Iterate with .items() instead of re-evaluating keys
                             for join, tx in self.cip.buttons_pressed.items():
                                 try:
-                                    if self.cip.join["out"]["d"][join][0] == 1:
+                                    if out_d_joins[join][0] == 1:
                                         self.cip.tx_queue.put(tx)
                                 except KeyError:
                                     pass
