@@ -164,12 +164,15 @@ class EventThread(threading.Thread):
                 continue
 
             with self.cip.join_lock:
+                # ⚡ Bolt: Cache deep nested dictionary lookups to avoid redundant key evaluation overhead
+                join_dict = self.cip.join[direction][sigtype[0]]
                 try:
-                    self.cip.join[direction][sigtype[0]][join][0] = value
-                    for callback in self.cip.join[direction][sigtype[0]][join][1:]:
+                    join_list = join_dict[join]
+                    join_list[0] = value
+                    for callback in join_list[1:]:
                         callback(sigtype[0], join, value)
                 except KeyError:
-                    self.cip.join[direction][sigtype[0]][join] = [
+                    join_dict[join] = [
                         value,
                     ]
             if _logger.isEnabledFor(logging.DEBUG):
