@@ -71,10 +71,12 @@ class SendThread(threading.Thread):
                 if now - last_buttons_time >= 0.5:
                     if self.cip.buttons_pressed:
                         with self.cip.buttons_lock:
+                            # ⚡ Bolt: Cache deep dictionary lookup outside loop
+                            out_d_joins = self.cip.join["out"]["d"]
                             # ⚡ Bolt: Iterate with .items() instead of re-evaluating keys
                             for join, tx in self.cip.buttons_pressed.items():
                                 try:
-                                    if self.cip.join["out"]["d"][join][0] == 1:
+                                    if out_d_joins[join][0] == 1:
                                         self.cip.tx_queue.put(tx)
                                 except KeyError:
                                     pass
@@ -164,12 +166,14 @@ class EventThread(threading.Thread):
                 continue
 
             with self.cip.join_lock:
+                # ⚡ Bolt: Cache deep dictionary lookup outside try block
+                joins_dict = self.cip.join[direction][sigtype[0]]
                 try:
-                    self.cip.join[direction][sigtype[0]][join][0] = value
-                    for callback in self.cip.join[direction][sigtype[0]][join][1:]:
+                    joins_dict[join][0] = value
+                    for callback in joins_dict[join][1:]:
                         callback(sigtype[0], join, value)
                 except KeyError:
-                    self.cip.join[direction][sigtype[0]][join] = [
+                    joins_dict[join] = [
                         value,
                     ]
             if _logger.isEnabledFor(logging.DEBUG):
@@ -446,7 +450,9 @@ class CIPSocketClient:
                     self.tx_queue.put(b"\x0d\x00\x02\x00\x00")
                     self.connected = True
                     with self.join_lock:
-                        for sigtype, joins in self.join["out"].items():
+                        # ⚡ Bolt: Cache deep dictionary lookup outside loop
+                        out_joins = self.join["out"]
+                        for sigtype, joins in out_joins.items():
                             # ⚡ Bolt: Iterate with .items() instead of re-evaluating keys
                             for j, join_data in joins.items():
                                 self.set(sigtype, j, join_data[0])
