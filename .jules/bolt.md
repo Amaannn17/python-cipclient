@@ -7,3 +7,7 @@
 ## 2024-05-19 - Dictionary iteration performance overhead
 **Learning:** Benchmarking confirmed that the 'End-of-query' (0x1C update request) processing path and the 'buttons_pressed' polling loop in `cipclient.py` are hot paths where using `.items()` for dictionary iteration significantly reduces overhead. When doing `for k in d: v = d[k]`, Python must re-hash the key and traverse the dict table again. Doing `for k, v in d.items():` unpacks the key and value simultaneously, avoiding the lookup cost entirely and yielding measurable performance gains in high-frequency loop execution.
 **Action:** In high-frequency loops or packet processing logic, prefer using `.items()` for dictionary iteration to avoid the overhead of repeated key-based lookups when both key and value are needed.
+
+## 2026-08-09 - [Cache Deep Dictionary Lookups]
+**Learning:** Benchmarks showed that redundant deep dictionary lookups (e.g., `d["out"]["d"][join]`) inside high-frequency threads incur significant hashing overhead, and caching the reference (either outside the loop or to a local variable) is much faster than repeatedly evaluating the keys.
+**Action:** In high-frequency loops or event processors, cache nested dictionary references instead of looking them up multiple times.
