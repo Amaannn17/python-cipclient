@@ -7,3 +7,6 @@
 ## 2024-05-19 - Dictionary iteration performance overhead
 **Learning:** Benchmarking confirmed that the 'End-of-query' (0x1C update request) processing path and the 'buttons_pressed' polling loop in `cipclient.py` are hot paths where using `.items()` for dictionary iteration significantly reduces overhead. When doing `for k in d: v = d[k]`, Python must re-hash the key and traverse the dict table again. Doing `for k, v in d.items():` unpacks the key and value simultaneously, avoiding the lookup cost entirely and yielding measurable performance gains in high-frequency loop execution.
 **Action:** In high-frequency loops or packet processing logic, prefer using `.items()` for dictionary iteration to avoid the overhead of repeated key-based lookups when both key and value are needed.
+## 2024-05-20 - Dictionary and attribute caching in event loops
+**Learning:** In the `EventThread.run` high-frequency loop, doing nested dictionary accesses like `self.cip.join[direction][sigtype[0]]` and `self.cip._cip_packet` adds measurable overhead due to repeated attribute lookups on `self.cip`.
+**Action:** In high-frequency loops, cache deep nested dictionary references to local variables outside the loop to avoid redundant attribute lookup overhead.
