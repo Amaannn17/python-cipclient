@@ -157,6 +157,10 @@ class EventThread(threading.Thread):
         """Start the join event processing thread."""
         _logger.debug("started")
 
+        # ⚡ Bolt: Cache deep dictionary lookups outside high-frequency event loop
+        cip_join_state = self.cip.join
+        cip_packet = self.cip._cip_packet
+
         while not self._stop_event.is_set():
             try:
                 direction, sigtype, join, value = self.cip.event_queue.get(timeout=0.1)
@@ -165,18 +169,18 @@ class EventThread(threading.Thread):
 
             with self.cip.join_lock:
                 try:
-                    self.cip.join[direction][sigtype[0]][join][0] = value
-                    for callback in self.cip.join[direction][sigtype[0]][join][1:]:
+                    cip_join_state[direction][sigtype[0]][join][0] = value
+                    for callback in cip_join_state[direction][sigtype[0]][join][1:]:
                         callback(sigtype[0], join, value)
                 except KeyError:
-                    self.cip.join[direction][sigtype[0]][join] = [
+                    cip_join_state[direction][sigtype[0]][join] = [
                         value,
                     ]
             if _logger.isEnabledFor(logging.DEBUG):
                 _logger.debug(f"  : {sigtype} {direction} {join} = {value}")
 
             if direction == "out":
-                tx = bytearray(self.cip._cip_packet[sigtype])
+                tx = bytearray(cip_packet[sigtype])
                 cip_join = join - 1
                 if sigtype[0] == "d":
                     if value == 0:
