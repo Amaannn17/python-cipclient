@@ -112,19 +112,21 @@ class ReceiveThread(threading.Thread):
                     length = len(rx)
 
                     while position < length:
-                        if (length - position) < 4:
+                        # ⚡ Bolt: Cache remaining length and mathematically equivalent variables to avoid redundant arithmetic
+                        remaining = length - position
+                        if remaining < 4:
                             _logger.warning("Packet is too short")
                             break
 
                         payload_length = (rx[position + 1] << 8) + rx[position + 2]
                         packet_length = payload_length + 3
 
-                        if (length - position) < packet_length:
+                        if remaining < packet_length:
                             _logger.warning("Packet length mismatch")
                             break
 
                         packet_type = rx[position]
-                        payload = rx[position + 3 : position + 3 + payload_length]
+                        payload = rx[position + 3 : position + packet_length]
 
                         self.cip._processPayload(packet_type, payload)
                         position += packet_length
