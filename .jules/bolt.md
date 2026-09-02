@@ -7,3 +7,6 @@
 ## 2024-05-19 - Dictionary iteration performance overhead
 **Learning:** Benchmarking confirmed that the 'End-of-query' (0x1C update request) processing path and the 'buttons_pressed' polling loop in `cipclient.py` are hot paths where using `.items()` for dictionary iteration significantly reduces overhead. When doing `for k in d: v = d[k]`, Python must re-hash the key and traverse the dict table again. Doing `for k, v in d.items():` unpacks the key and value simultaneously, avoiding the lookup cost entirely and yielding measurable performance gains in high-frequency loop execution.
 **Action:** In high-frequency loops or packet processing logic, prefer using `.items()` for dictionary iteration to avoid the overhead of repeated key-based lookups when both key and value are needed.
+## 2024-05-20 - Redundant arithmetic in byte slicing
+**Learning:** In tight socket receive loops (e.g., ReceiveThread.run() in cipclient.py), caching remaining buffer length computations (length - position) and mathematically equivalent variables (like reusing packet_length instead of re-adding payload_length + 3 inside a slice) prevents redundant arithmetic operations and yields a measurable parsing speed improvement.
+**Action:** When extracting byte frames from continuous streams, cache bounding checks and reuse existing offset variables to optimize slicing overhead.
